@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<title>入浴記録</title>
 <meta charset="utf-8">
 <style>
   * { box-sizing: border-box; }
@@ -40,6 +41,12 @@
   td.sat { color: #1a73e8; }
   td.off { color: #d93025; }
   td.future { color: #bdc1c6; }
+  td[data-key] { cursor: pointer; }
+  td.sel { background-image: linear-gradient(rgba(0,0,0,.08), rgba(0,0,0,.08)); }
+  #detail { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-width: 480px; margin: 0 auto; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #dadce0; box-shadow: 0 -2px 8px rgba(0,0,0,.12); font-size: 14px; line-height: 1.6; }
+  #detail[hidden] { display: none; }
+  #detail .dh { font-weight: 700; margin-bottom: 2px; }
+  #detail .dr + .dr { margin-top: 4px; }
   .bathing { position: sticky; top: 0; z-index: 10; margin: 0 -12px 8px; padding: 8px 12px; background: #d0e2ff; font-size: 14px; animation: pulse 2s ease-in-out infinite; }
   .bathing[hidden] { display: none; }
   .bathing.done { animation: none; background: #ceead6; }
@@ -64,6 +71,7 @@
   </nav>
 </header>
 <main id="calendars"></main>
+<div id="detail" hidden></div>
 <nav id="nav-bottom">
   <a id="prev2" href="#" target="_top">&lt; 前年</a>
   <a class="cur" href="#">当月へ</a>
@@ -99,6 +107,7 @@
 
   function main(DATA) {
     DATA.serviceUrl = location.pathname;
+    document.title = '入浴記録 ' + DATA.year + '年';
     var CUR_YEAR = Number(DATA.today.slice(0, 4));
     var CUR_MONTH = Number(DATA.today.slice(5, 7));
     var WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
@@ -161,6 +170,7 @@
         var key = DATA.year + '/' + String(m.month).padStart(2, '0') + '/' + String(d).padStart(2, '0');
         var td = document.createElement('td');
         td.textContent = d;
+        td.setAttribute('data-key', key);
         var mins = DATA.durations[key];
         if (mins !== undefined) {
             var span = document.createElement('span');
@@ -184,6 +194,48 @@
         }
         section.appendChild(table);
         main.appendChild(section);
+    });
+
+    var detailEl = document.getElementById('detail');
+    var selTd = null;
+
+    function closeDetail() {
+        detailEl.hidden = true;
+        if (selTd) selTd.classList.remove('sel');
+        selTd = null;
+    }
+
+    function showDetail(td) {
+        var key = td.getAttribute('data-key');
+        var list = DATA.details[key];
+        if (selTd) selTd.classList.remove('sel');
+        if (!list || list.length === 0 || selTd === td) { closeDetail(); return; }
+        selTd = td;
+        td.classList.add('sel');
+
+        detailEl.textContent = '';
+        var head = document.createElement('div');
+        head.className = 'dh';
+        head.textContent = key.slice(5).replace('/', '月') + '日の記録';
+        detailEl.appendChild(head);
+
+        list.forEach(function (r) {
+        var row = document.createElement('div');
+        row.className = 'dr';
+        var actual = r.date !== key ? '（' + r.date.slice(5).replace('/', '/') + ' に記録）' : '';
+        row.textContent = r.type + '　' + (r.start || '--:--') + ' 〜 ' + (r.end || '未記録')
+            + (r.minutes !== null ? '　' + fmtMin(r.minutes) : '') + actual;
+        detailEl.appendChild(row);
+        });
+        detailEl.hidden = false;
+    }
+
+    document.getElementById('calendars').addEventListener('click', function (ev) {
+        var td = ev.target.closest('td[data-key]');
+        if (td) showDetail(td);
+    });
+    document.addEventListener('click', function (ev) {
+        if (!ev.target.closest('td[data-key]') && !ev.target.closest('#detail')) closeDetail();
     });
 
     function jumpToCurrentMonth() {
