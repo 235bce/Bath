@@ -222,9 +222,15 @@
         list.forEach(function (r) {
         var row = document.createElement('div');
         row.className = 'dr';
-        var actual = r.date !== key ? '（' + r.date.slice(5).replace('/', '/') + ' に記録）' : '';
-        row.textContent = r.type + '　' + (r.start || '--:--') + ' 〜 ' + (r.end || '未記録')
-            + (r.minutes !== null ? '　' + fmtMin(r.minutes) : '') + actual;
+        var actual = r.date !== key ? '（' + r.date.slice(5) + ' に記録）' : '';
+        var body;
+        if (!r.start && !r.end) {
+            body = '未記録';
+        } else {
+            body = (r.start || '--:--') + ' 〜 ' + (r.end || '未記録')
+            + (r.minutes !== null ? '　' + fmtMin(r.minutes) : '');
+        }
+        row.textContent = r.type + '　' + body + actual;
         detailEl.appendChild(row);
         });
         detailEl.hidden = false;
