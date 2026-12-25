@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 40px; }
+  body {
+    margin: 0 auto;
+    max-width: 480px;
+    padding: 12px;
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color: #202124;
+    background: #fff;
+  }
+  h1 { font-size: 20px; margin: 4px 0; }
+  .total { font-size: 14px; color: #3c4043; margin: 2px 0 8px; }
+  .legend { font-size: 13px; margin: 6px 0 2px; }
+  .swatch {
+    display: inline-block; width: 12px; height: 12px;
+    border: 1px solid #bdc1c6; vertical-align: -1px; margin: 0 4px 0 0;
+  }
+  .legend .item { display: block; }
+  .bedtime { background: #d0e2ff; }
+  .skip { background: #fff9c4; }
+  nav { display: flex; justify-content: space-between; margin: 10px 0 4px; }
+  nav a { font-size: 14px; color: #1a73e8; text-decoration: none; }
+  #nav-bottom { margin: 16px 0 0; }
+  h2 { font-size: 17px; margin: 18px 0 2px; }
+  .month-stat { font-size: 13px; color: #3c4043; margin: 0 0 6px; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td {
+    text-align: center; font-size: 15px; padding: 4px 0;
+    border: 1px solid #e0e0e0; height: 46px;
+  }
+  th { font-size: 12px; color: #5f6368; background: #f8f9fa; height: auto; padding: 4px 0; }
+  td.today { outline: 2px solid #1a73e8; outline-offset: -2px; font-weight: 700; }
+  .dur { display: block; font-size: 10px; color: #5f6368; line-height: 1; margin-top: 2px; }
+  footer { font-size: 11px; color: #80868b; margin-top: 20px; line-height: 1.6; }
+  td.sat { color: #1a73e8; }
+  td.off { color: #d93025; }
+  td.future { color: #bdc1c6; }
+  .bathing { position: sticky; top: 0; z-index: 10; margin: 0 -12px 8px; padding: 8px 12px; background: #d0e2ff; font-size: 14px; animation: pulse 2s ease-in-out infinite; }
+  .bathing[hidden] { display: none; }
+  .bathing.done { animation: none; background: #ceead6; }
+  @keyframes pulse { 0%, 100% { background: #d0e2ff; } 50% { background: #8ab4f8; } }
+  th:first-child { color: #d93025; }
+  th:last-child { color: #1a73e8; }
+</style>
+</head>
+<body>
+<p class="bathing" id="bathing" hidden></p>
+<header>
+  <h1>入浴記録 <span id="year"></span>年</h1>
+  <p class="total" id="total"></p>
+  <p class="legend">
+    <span class="item"><span class="swatch skip"></span>スキップ（起床後に入った場合）</span>
+    <span class="item"><span class="swatch bedtime"></span>就寝前（オール後の朝に入った場合を含む）</span>
+  </p>
+  <nav>
+    <a id="prev" href="#" target="_top">&lt; 前年</a>
+    <a class="cur" href="#">当月へ</a>
+    <a id="next" href="#" target="_top">翌年 &gt;</a>
+  </nav>
+</header>
+<main id="calendars"></main>
+<nav id="nav-bottom">
+  <a id="prev2" href="#" target="_top">&lt; 前年</a>
+  <a class="cur" href="#">当月へ</a>
+  <a id="next2" href="#" target="_top">翌年 &gt;</a>
+</nav>
+<footer>
+  色は実際に入った日付ではなく、毎日入るべきだと仮定したときに、いつの分の入浴になるかに基づいて付けています。
+  例えば、25日の朝、前日の夜に入浴せず起床後に入浴した場合は、24日がスキップとして表示されます。
+</footer>
+<script>
+  var API = 'https://script.google.com/macros/s/（閲覧専用のデプロイID）/exec';
+  var yearParam = new URLSearchParams(location.search).get('year') || '';
+
+  fetch(API + '?api=data&year=' + encodeURIComponent(yearParam))
+    .then(function (r) { return r.json(); })
+    .then(main)
+    .catch(function () {
+      document.getElementById('calendars').textContent = '読み込みに失敗した。再読み込みしてほしい。';
+    });
+
+  function main(DATA) {
+    DATA.serviceUrl = location.pathname;
+    var DATA = __DATA__;
+    var CUR_YEAR = Number(DATA.today.slice(0, 4));
+    var CUR_MONTH = Number(DATA.today.slice(5, 7));
+    var WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+    function fmtMin(n) {
+        if (n < 60) return n + '分';
+        var h = Math.floor(n / 60);
+        var r = n % 60;
+        return h + '時間' + (r > 0 ? r + '分' : '');
+    }
+    function statText(s) {
+        return s.count + '回 / ' + s.elapsed + '日中（' + s.percent + '%）'
+        + (s.interval ? '、' + s.interval + '日に1回' : '')
+        + (s.avgMinutes ? '、平均' + fmtMin(s.avgMinutes) : '');
+    }
+
+    document.getElementById('year').textContent = DATA.year;
+    document.getElementById('total').textContent = statText(DATA.total);
+
+    document.getElementById('prev').href = DATA.serviceUrl + '?year=' + (DATA.year - 1);
+    document.getElementById('next').href = DATA.serviceUrl + '?year=' + (DATA.year + 1);
+    document.getElementById('prev2').href = DATA.serviceUrl + '?year=' + (DATA.year - 1);
+    document.getElementById('next2').href = DATA.serviceUrl + '?year=' + (DATA.year + 1);
+    if (DATA.year <= DATA.minYear) {
+        document.getElementById('prev').style.visibility = 'hidden';
+        document.getElementById('prev2').style.visibility = 'hidden';
+    }
+    if (DATA.year >= CUR_YEAR) {
+        document.getElementById('next').style.visibility = 'hidden';
+        document.getElementById('next2').style.visibility = 'hidden';
+    }
+
+    var main = document.getElementById('calendars');
+    DATA.monthly.forEach(function (m) {
+        var section = document.createElement('section');
+        section.id = 'month-' + m.month;
+        var h2 = document.createElement('h2');
+        h2.textContent = m.month + '月';
+        section.appendChild(h2);
+        var stat = document.createElement('p');
+        stat.className = 'month-stat';
+    if (m.elapsed > 0) {
+        stat.textContent = statText(m);
+        section.appendChild(stat);
+    }
+
+        var table = document.createElement('table');
+        var head = document.createElement('tr');
+        WEEKDAYS.forEach(function (w) {
+        var th = document.createElement('th');
+        th.textContent = w;
+        head.appendChild(th);
+        });
+        table.appendChild(head);
+
+        var firstDow = new Date(DATA.year, m.month - 1, 1).getDay();
+        var daysInMonth = new Date(DATA.year, m.month, 0).getDate();
+        var row = document.createElement('tr');
+        for (var i = 0; i < firstDow; i++) row.appendChild(document.createElement('td'));
+        for (var d = 1; d <= daysInMonth; d++) {
+        var key = DATA.year + '/' + String(m.month).padStart(2, '0') + '/' + String(d).padStart(2, '0');
+        var td = document.createElement('td');
+        td.textContent = d;
+        var mins = DATA.durations[key];
+        if (mins !== undefined) {
+            var span = document.createElement('span');
+            span.className = 'dur';
+            span.textContent = fmtMin(mins);
+            td.appendChild(span);
+        }
+        var type = DATA.byDate[key];
+        if (type === 'スキップ') td.className = 'skip';
+        else if (type === '就寝前') td.className = 'bedtime';
+        var dow = (firstDow + d - 1) % 7;
+        if (DATA.holidays[key] || dow === 0) td.className += ' off';
+        else if (dow === 6) td.className += ' sat';
+        if (key === DATA.today) td.className += ' today';
+        if (key > DATA.today) td.className += ' future';
+        row.appendChild(td);
+        if ((firstDow + d) % 7 === 0 || d === daysInMonth) {
+            table.appendChild(row);
+            row = document.createElement('tr');
+        }
+        }
+        section.appendChild(table);
+        main.appendChild(section);
+    });
+
+    function jumpToCurrentMonth() {
+        var el = document.getElementById('month-' + CUR_MONTH);
+        if (el) el.scrollIntoView();
+    }
+
+    // 表示中の年が現在年なら当月へスクロールし、別の年なら現在年のページへ移動する。
+    document.querySelectorAll('a.cur').forEach(function (a) {
+        a.href = DATA.serviceUrl + '?year=' + CUR_YEAR;
+        a.target = '_top';
+        a.onclick = function () {
+        if (DATA.year !== CUR_YEAR) return true;
+        jumpToCurrentMonth();
+        return false;
+        };
+    });
+
+    if (DATA.year === CUR_YEAR) jumpToCurrentMonth();
+    if (DATA.bathing) {
+        var bEl = document.getElementById('bathing');
+        var bState = { startMs: DATA.bathing.startMs, start: DATA.bathing.start };
+        var tickTimer = null;
+        var pollTimer = null;
+
+        var pad2 = function (n) { return String(n).padStart(2, '0'); };
+        var fmtElapsed = function (sec) {
+        sec = Math.max(0, sec);
+        var h = Math.floor(sec / 3600);
+        var m = Math.floor((sec % 3600) / 60);
+        return (h > 0 ? h + ':' + pad2(m) : m) + ':' + pad2(sec % 60);
+        };
+        var tick = function () {
+        var sec = Math.floor((Date.now() - bState.startMs) / 1000);
+        bEl.textContent = '🛁 入浴中 ' + bState.start + '〜 ' + fmtElapsed(sec);
+        };
+
+        var finish = function (st) {
+        clearInterval(tickTimer);
+        clearInterval(pollTimer);
+        var sec = (st.endMs && st.startMs === bState.startMs)
+            ? Math.floor((st.endMs - bState.startMs) / 1000)
+            : Math.floor((Date.now() - bState.startMs) / 1000);
+        bEl.className = 'bathing done';
+        bEl.textContent = '✅ 入浴終了 ' + bState.start + '〜 ' + fmtElapsed(sec) + '　';
+        var a = document.createElement('a');
+        a.href = DATA.serviceUrl + '?year=' + DATA.year;
+        a.target = '_top';
+        a.textContent = '再読み込み';
+        bEl.appendChild(a);
+        };
+
+        var poll = function () {
+        if (document.hidden) return;
+            fetch(API + '?api=state')
+                .then(function (r) { return r.json(); })
+                .then(function (st) {
+                if (st.active) {
+                    if (st.startMs !== bState.startMs) {
+                    bState.startMs = st.startMs;
+                    bState.start = st.start;
+                    }
+                } else {
+                    finish(st);
+                }
+                })
+                .catch(function () {});
+        };
+
+        bEl.hidden = false;
+        tick();
+        tickTimer = setInterval(tick, 1000);
+        pollTimer = setInterval(poll, 10000);
+    }
+  }
+</script>
+</body>
+</html>
