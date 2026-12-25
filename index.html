@@ -77,12 +77,25 @@
   var API = 'https://script.google.com/macros/s/AKfycbwmmDLvnXaf-ofbOYV7JudGj3ezpiVDSj9-ElxQztzSl-HtkIzs6dWWQTpa73DI1AWh/exec';
   var yearParam = new URLSearchParams(location.search).get('year') || '';
 
-  fetch(API + '?api=data&year=' + encodeURIComponent(yearParam))
-    .then(function (r) { return r.json(); })
-    .then(main)
-    .catch(function () {
-      document.getElementById('calendars').textContent = '読み込みに失敗した。再読み込みしてほしい。';
-    });
+  var jsonpSeq = 0;
+  function jsonp(query, onOk, onErr) {
+    var name = '__cb' + (++jsonpSeq) + '_' + Date.now();
+    var s = document.createElement('script');
+    var done = false;
+    var cleanup = function () {
+      done = true;
+      delete window[name];
+      if (s.parentNode) s.parentNode.removeChild(s);
+    };
+    window[name] = function (data) { cleanup(); onOk(data); };
+    s.onerror = function () { if (!done) { cleanup(); onErr(); } };
+    s.src = API + '?' + query + '&callback=' + name;
+    document.head.appendChild(s);
+  }
+
+  jsonp('api=data&year=' + encodeURIComponent(yearParam), main, function () {
+    document.getElementById('calendars').textContent = '読み込みに失敗した。再読み込みしてほしい。';
+  });
 
   function main(DATA) {
     DATA.serviceUrl = location.pathname;
@@ -226,19 +239,16 @@
 
         var poll = function () {
         if (document.hidden) return;
-            fetch(API + '?api=state')
-                .then(function (r) { return r.json(); })
-                .then(function (st) {
+            jsonp('api=state', function (st) {
                 if (st.active) {
-                    if (st.startMs !== bState.startMs) {
+                if (st.startMs !== bState.startMs) {
                     bState.startMs = st.startMs;
                     bState.start = st.start;
-                    }
-                } else {
-                    finish(st);
                 }
-                })
-                .catch(function () {});
+                } else {
+                finish(st);
+                }
+            }, function () {});
         };
 
         bEl.hidden = false;
